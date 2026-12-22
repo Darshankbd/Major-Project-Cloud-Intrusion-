@@ -1,0 +1,13 @@
+frontend/
+venv/
+.venv/
+.git/
+.vercel/
+logs/
+*.log
+__pycache__/
+*.pyc
+Cloud_Intrusion_Detection_System_Mentor_Guide.pdf
+generate_mentor_guide_pdf.py
+*.ps1
+*.vbs

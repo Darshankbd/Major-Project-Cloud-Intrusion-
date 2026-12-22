@@ -30,11 +30,10 @@ app.include_router(ws_router)
 async def startup_event():
     print("Initializing CloudGuard ML-IDS Enterprise Backend Service...")
     meta_path = os.path.join(settings.MODEL_DIR, "metadata.json")
-    if not os.path.exists(meta_path):
-        print("ML Models missing. Running dataset generation & model training...")
+    if not os.path.exists(meta_path) or not predictor_service.is_loaded:
+        print("ML Models missing or incompatible. Running dataset generation & model training...")
         train_and_evaluate()
-
-    predictor_service.load_models()
+        predictor_service.load_models()
     traffic_simulator.start()
     
     asyncio.create_task(traffic_simulator.broadcast_loop())

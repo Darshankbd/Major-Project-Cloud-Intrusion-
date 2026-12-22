@@ -18,6 +18,7 @@ const PERSONAS = [
 ];
 
 export default function Header({ 
+  backendConnected = true,
   isSimulating, 
   onToggleSimulator, 
   generatedCount, 
@@ -85,9 +86,9 @@ export default function Header({
 
         {/* Live Traffic Simulator Status */}
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-xs">
-          <div className={`pulse-dot ${isSimulating ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+          <div className={`pulse-dot ${!backendConnected ? 'bg-rose-400' : isSimulating ? 'bg-emerald-400' : 'bg-amber-400'}`} />
           <span className="text-slate-300 font-bold">
-            {isSimulating ? 'SIMULATOR ACTIVE' : 'PAUSED'}
+            {!backendConnected ? 'RECONNECTING...' : isSimulating ? 'SIMULATOR ACTIVE' : 'PAUSED'}
           </span>
         </div>
 

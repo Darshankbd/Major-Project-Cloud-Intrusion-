@@ -50,3 +50,5 @@ backend/data/*.csv
 !backend/data/.gitkeep
 
 .vercel
+logs/
+*.log

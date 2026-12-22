@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Bot, Send, X, Sparkles, User } from 'lucide-react';
+import { askGuardAI } from '../services/api';
 
 export default function GuardAIChat({ isOpen, onClose }) {
   const [messages, setMessages] = useState([
@@ -21,12 +22,7 @@ export default function GuardAIChat({ isOpen, onClose }) {
     setLoading(true);
 
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/ai-assistant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: userText })
-      });
-      const data = await res.json();
+      const data = await askGuardAI(userText);
       setMessages(prev => [...prev, { sender: 'ai', text: data.answer }]);
     } catch (err) {
       setMessages(prev => [...prev, { sender: 'ai', text: 'Error connecting to GuardAI engine.' }]);

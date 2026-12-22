@@ -14,6 +14,14 @@ from ml_engine.train_models import train_and_evaluate
 
 router = APIRouter()
 
+@router.get("/health")
+def health_check():
+    return {
+        "status": "ok",
+        "models_loaded": predictor_service.is_loaded,
+        "simulator_running": traffic_simulator.is_running
+    }
+
 # Pydantic Request Models
 class LoginRequest(BaseModel):
     email: str

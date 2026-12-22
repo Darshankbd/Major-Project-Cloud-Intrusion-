@@ -1,9 +1,17 @@
+const envApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-export const API_BASE_URL = isLocal ? "http://127.0.0.1:8000/api" : `${window.location.origin}/api`;
-export const WS_BASE_URL = isLocal 
-  ? "ws://127.0.0.1:8000/ws/live-stream" 
-  : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws/live-stream`;
+export const API_BASE_URL = envApiUrl
+  ? `${envApiUrl}/api`
+  : isLocal
+    ? "http://127.0.0.1:8000/api"
+    : `${window.location.origin}/api`;
+
+export const WS_BASE_URL = envApiUrl
+  ? `${envApiUrl.replace(/^http/i, 'ws')}/ws/live-stream`
+  : isLocal
+    ? "ws://127.0.0.1:8000/ws/live-stream"
+    : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws/live-stream`;
 
 export async function loginUser(email, password) {
   const res = await fetch(`${API_BASE_URL}/auth/login`, {
@@ -149,36 +157,76 @@ export async function triggerRetrain() {
   return res.json();
 }
 
+export async function updateTrafficSpeed(interval) {
+  const res = await fetch(`${API_BASE_URL}/traffic/speed`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ interval })
+  });
+  if (!res.ok) throw new Error("Failed to update simulator speed");
+  return res.json();
+}
+
+export async function askGuardAI(question) {
+  const res = await fetch(`${API_BASE_URL}/ai-assistant`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question })
+  });
+  if (!res.ok) throw new Error("GuardAI request failed");
+  return res.json();
+}
+
 export function getReportDownloadUrl() {
   return `${API_BASE_URL}/reports/pdf`;
 }
 
-export function createWebSocketStream(onMessage, onError) {
-  let ws = new WebSocket(WS_BASE_URL);
+export function createWebSocketStream(onMessage, onError, onOpen, onClose) {
+  let ws = null;
+  let reconnectTimer = null;
+  let disposed = false;
 
-  ws.onopen = () => {
-    console.log("WebSocket connected to CloudGuard Live Stream.");
+  const connect = () => {
+    if (disposed) return;
+
+    ws = new WebSocket(WS_BASE_URL);
+
+    ws.onopen = () => {
+      console.log("WebSocket connected to CloudGuard Live Stream.");
+      if (onOpen) onOpen();
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        onMessage(data);
+      } catch (e) {
+        console.error("WS Parse error", e);
+      }
+    };
+
+    ws.onerror = (err) => {
+      console.error("WS Error", err);
+      if (onError) onError(err);
+    };
+
+    ws.onclose = () => {
+      if (onClose) onClose();
+      if (!disposed) {
+        reconnectTimer = setTimeout(connect, 2000);
+      }
+    };
   };
 
-  ws.onmessage = (event) => {
-    try {
-      const data = JSON.parse(event.data);
-      onMessage(data);
-    } catch (e) {
-      console.error("WS Parse error", e);
+  connect();
+
+  return {
+    close: () => {
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        ws.close();
+      }
     }
   };
-
-  ws.onerror = (err) => {
-    console.error("WS Error", err);
-    if (onError) onError(err);
-  };
-
-  ws.onclose = () => {
-    setTimeout(() => {
-      createWebSocketStream(onMessage, onError);
-    }, 3000);
-  };
-
-  return ws;
 }

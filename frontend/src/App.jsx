@@ -19,6 +19,7 @@ import {
   fetchTrafficStatus, 
   startTrafficSimulator, 
   stopTrafficSimulator, 
+  updateTrafficSpeed,
   fetchAlerts, 
   fetchMLMetrics 
 } from './services/api';
@@ -73,6 +74,7 @@ export default function App() {
   const [mlMetrics, setMlMetrics] = useState(null);
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
   const [theme, setTheme] = useState('midnight');
+  const [backendConnected, setBackendConnected] = useState(false);
 
   const handleLoginSuccess = (user) => {
     setCurrentUser(user);
@@ -114,8 +116,12 @@ export default function App() {
 
       const metricsData = await fetchMLMetrics();
       setMlMetrics(metricsData);
+      setBackendConnected(true);
+      return true;
     } catch (e) {
       console.error("Backend fetch error", e);
+      setBackendConnected(false);
+      return false;
     }
   };
 
@@ -123,23 +129,40 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
     loadBackendData();
 
-    const ws = createWebSocketStream((newFlow) => {
-      setLiveLogs((prevLogs) => [newFlow, ...prevLogs.slice(0, 100)]);
-      setStats((prevStats) => ({
-        ...prevStats,
-        generated_count: prevStats.generated_count + 1,
-        threat_count: newFlow.severity !== 'LOW' ? prevStats.threat_count + 1 : prevStats.threat_count
-      }));
+    const ws = createWebSocketStream(
+      (newFlow) => {
+        setBackendConnected(true);
+        setLiveLogs((prevLogs) => [newFlow, ...prevLogs.slice(0, 100)]);
+        setStats((prevStats) => ({
+          ...prevStats,
+          generated_count: prevStats.generated_count + 1,
+          threat_count: newFlow.severity !== 'LOW' ? prevStats.threat_count + 1 : prevStats.threat_count
+        }));
 
-      if (newFlow.severity === 'CRITICAL' || newFlow.severity === 'HIGH') {
-        fetchAlerts().then(setAlerts).catch(console.error);
-      }
-    });
+        if (newFlow.severity === 'CRITICAL' || newFlow.severity === 'HIGH') {
+          fetchAlerts().then(setAlerts).catch(console.error);
+        }
+      },
+      () => setBackendConnected(false),
+      () => {
+        setBackendConnected(true);
+        loadBackendData();
+      },
+      () => setBackendConnected(false)
+    );
 
     return () => {
       if (ws) ws.close();
     };
   }, []);
+
+  useEffect(() => {
+    if (backendConnected) return;
+    const retryTimer = setInterval(() => {
+      loadBackendData();
+    }, 3000);
+    return () => clearInterval(retryTimer);
+  }, [backendConnected]);
 
   const handleToggleSimulator = async () => {
     try {
@@ -157,11 +180,7 @@ export default function App() {
 
   const handleSpeedChange = async (interval) => {
     try {
-      await fetch('http://127.0.0.1:8000/api/traffic/speed', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ interval })
-      });
+      await updateTrafficSpeed(interval);
     } catch (e) {
       console.error("Failed to update simulator speed", e);
     }
@@ -178,6 +197,7 @@ export default function App() {
     <div className="min-h-screen p-4 sm:p-6 lg:px-12 lg:py-8 max-w-[1520px] mx-auto space-y-8 relative transition-colors duration-500">
       {/* Header */}
       <Header
+        backendConnected={backendConnected}
         isSimulating={isSimulating}
         onToggleSimulator={handleToggleSimulator}
         generatedCount={stats.generated_count}
