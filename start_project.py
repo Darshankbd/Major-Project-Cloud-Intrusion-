@@ -22,14 +22,14 @@ def main():
 
     # 2. Start Frontend Server
     frontend_dir = os.path.join(root_dir, "frontend")
-    print("[2/2] Starting React Vite Frontend on http://localhost:5173 ...")
+    print("[2/2] Starting React Vite Frontend on http://localhost:3000 ...")
     frontend_cmd = ["cmd.exe", "/c", "npm run dev"]
     frontend_proc = subprocess.Popen(frontend_cmd, cwd=frontend_dir)
 
     print("\n----------------------------------------------------------------")
     print(" Both Backend and Frontend services are running!")
     print(" - Backend REST & WS API: http://127.0.0.1:8000 / http://127.0.0.1:8000/docs")
-    print(" - Enterprise App Dashboard: http://localhost:5173")
+    print(" - Enterprise App Dashboard: http://localhost:3000")
     print(" Press Ctrl+C to terminate both servers.")
     print("----------------------------------------------------------------\n")
 
